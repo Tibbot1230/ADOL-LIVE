@@ -8,6 +8,7 @@ const purple = Color(0xFF7200C8);
 const darkPurple = Color(0xFF19002E);
 const pink = Color(0xFFFF3FA4);
 const gold = Color(0xFFFFD36A);
+const pageBg = Color(0xFFF8F3FF);
 
 class AdolLiveApp extends StatelessWidget {
   const AdolLiveApp({super.key});
@@ -19,12 +20,27 @@ class AdolLiveApp extends StatelessWidget {
       title: 'ADOL LIVE',
       theme: ThemeData(
         useMaterial3: true,
-        scaffoldBackgroundColor: const Color(0xFFF8F3FF),
+        scaffoldBackgroundColor: pageBg,
         colorScheme: ColorScheme.fromSeed(seedColor: purple),
       ),
       home: const HomeScreen(),
     );
   }
+}
+
+class LiveRoom {
+  LiveRoom({
+    required this.name,
+    required this.owner,
+    required this.seatCount,
+    required this.password,
+  });
+
+  final String name;
+  final String owner;
+  final int seatCount;
+  final String password;
+  final Set<int> occupiedSeats = {};
 }
 
 class HomeScreen extends StatefulWidget {
@@ -37,6 +53,157 @@ class HomeScreen extends StatefulWidget {
 class _HomeScreenState extends State<HomeScreen> {
   int selectedTab = 0;
   String category = 'Following';
+  final List<LiveRoom> rooms = [
+    LiveRoom(name: 'Music Party', owner: 'ADOL Host', seatCount: 12, password: ''),
+    LiveRoom(name: 'Friends Hangout', owner: 'Room Owner', seatCount: 10, password: ''),
+    LiveRoom(name: 'Game Zone', owner: 'Game Lover', seatCount: 15, password: ''),
+  ];
+
+  Future<void> _createRoom() async {
+    final nameController = TextEditingController(text: 'My Live Room');
+    final passwordController = TextEditingController();
+    int seatCount = 12;
+    bool isPrivate = false;
+
+    final room = await showDialog<LiveRoom>(
+      context: context,
+      builder: (dialogContext) => StatefulBuilder(
+        builder: (context, setDialogState) => AlertDialog(
+          title: const Text('Create Live Room'),
+          content: SingleChildScrollView(
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                TextField(
+                  controller: nameController,
+                  decoration: const InputDecoration(
+                    labelText: 'Room name',
+                    border: OutlineInputBorder(),
+                  ),
+                ),
+                const SizedBox(height: 18),
+                const Text('Choose Voice Seats',
+                    style: TextStyle(fontWeight: FontWeight.bold)),
+                const SizedBox(height: 10),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [10, 12, 15, 20, 30].map((count) {
+                    final active = seatCount == count;
+                    return ChoiceChip(
+                      label: Text('$count Seats'),
+                      selected: active,
+                      selectedColor: purple.withOpacity(.16),
+                      onSelected: (_) =>
+                          setDialogState(() => seatCount = count),
+                    );
+                  }).toList(),
+                ),
+                const SizedBox(height: 12),
+                SwitchListTile(
+                  contentPadding: EdgeInsets.zero,
+                  title: const Text('Private room'),
+                  value: isPrivate,
+                  onChanged: (value) =>
+                      setDialogState(() => isPrivate = value),
+                ),
+                if (isPrivate) ...[
+                  TextField(
+                    controller: passwordController,
+                    obscureText: true,
+                    decoration: const InputDecoration(
+                      labelText: 'Room password',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(backgroundColor: purple),
+              onPressed: () {
+                final roomName = nameController.text.trim();
+                if (roomName.isEmpty ||
+                    (isPrivate && passwordController.text.trim().isEmpty)) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    const SnackBar(
+                      content: Text('Enter room name and required password'),
+                    ),
+                  );
+                  return;
+                }
+                Navigator.pop(
+                  dialogContext,
+                  LiveRoom(
+                    name: roomName,
+                    owner: 'You',
+                    seatCount: seatCount,
+                    password: isPrivate ? passwordController.text.trim() : '',
+                  ),
+                );
+              },
+              child: const Text('Create'),
+            ),
+          ],
+        ),
+      ),
+    );
+
+    if (room != null && mounted) {
+      setState(() => rooms.insert(0, room));
+      _openRoom(room);
+    }
+  }
+
+  Future<void> _openRoom(LiveRoom room) async {
+    if (room.password.isNotEmpty) {
+      final controller = TextEditingController();
+      final accepted = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Private Room'),
+          content: TextField(
+            controller: controller,
+            obscureText: true,
+            decoration: const InputDecoration(labelText: 'Enter password'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(
+                context,
+                controller.text == room.password,
+              ),
+              child: const Text('Enter'),
+            ),
+          ],
+        ),
+      );
+      if (accepted != true) {
+        if (mounted) {
+          ScaffoldMessenger.of(context).showSnackBar(
+            const SnackBar(content: Text('Incorrect password')),
+          );
+        }
+        return;
+      }
+    }
+    if (!mounted) return;
+    Navigator.push(
+      context,
+      MaterialPageRoute(builder: (_) => RoomScreen(room: room)),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -54,37 +221,43 @@ class _HomeScreenState extends State<HomeScreen> {
                   const SizedBox(height: 18),
                   _shortcuts(),
                   const SizedBox(height: 22),
-                  _sectionTitle('Live Rooms', 'See All'),
-                  const SizedBox(height: 12),
-                  _roomCard(
-                    'Music Party',
-                    'Live Music & Friends',
-                    '🎵',
-                    '2.5K',
+                  Row(
+                    children: [
+                      const Expanded(
+                        child: Text(
+                          'Live Rooms',
+                          style: TextStyle(
+                            fontSize: 19,
+                            fontWeight: FontWeight.w900,
+                            color: darkPurple,
+                          ),
+                        ),
+                      ),
+                      TextButton(
+                        onPressed: _createRoom,
+                        child: const Text('Create Room'),
+                      ),
+                    ],
                   ),
-                  _roomCard(
-                    'Friends Hangout',
-                    'Meet New Friends',
-                    '💜',
-                    '1.8K',
-                  ),
-                  _roomCard(
-                    'Game Zone',
-                    'Play and Enjoy',
-                    '🎮',
-                    '980',
-                  ),
-                  _roomCard(
-                    'Love Chat',
-                    'Talk Together',
-                    '❤️',
-                    '750',
+                  const SizedBox(height: 8),
+                  ...rooms.map(
+                    (room) => _roomCard(
+                      room,
+                      onTap: () => _openRoom(room),
+                    ),
                   ),
                 ],
               ),
             ),
           ],
         ),
+      ),
+      floatingActionButton: FloatingActionButton.extended(
+        onPressed: _createRoom,
+        backgroundColor: purple,
+        foregroundColor: Colors.white,
+        icon: const Icon(Icons.add),
+        label: const Text('Create Room'),
       ),
       bottomNavigationBar: _bottomBar(),
     );
@@ -130,7 +303,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _categories() {
     final items = ['Following', 'Party', 'Live', 'Discover'];
-
     return SizedBox(
       height: 48,
       child: ListView(
@@ -168,7 +340,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _banner() {
     return Container(
-      height: 155,
+      height: 145,
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
@@ -213,22 +385,14 @@ class _HomeScreenState extends State<HomeScreen> {
                 style: TextStyle(color: Colors.white70),
               ),
               const Spacer(),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 15,
-                  vertical: 7,
+              FilledButton(
+                style: FilledButton.styleFrom(
+                  backgroundColor: pink,
+                  foregroundColor: Colors.white,
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
                 ),
-                decoration: BoxDecoration(
-                  color: pink,
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Text(
-                  'Explore Rooms',
-                  style: TextStyle(
-                    color: Colors.white,
-                    fontWeight: FontWeight.bold,
-                  ),
-                ),
+                onPressed: _createRoom,
+                child: const Text('Create a Room'),
               ),
             ],
           ),
@@ -275,85 +439,59 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _sectionTitle(String title, String action) {
-    return Row(
-      children: [
-        Text(
-          title,
-          style: const TextStyle(
-            fontSize: 19,
-            fontWeight: FontWeight.w900,
-            color: darkPurple,
-          ),
-        ),
-        const Spacer(),
-        Text(
-          action,
-          style: const TextStyle(
-            color: purple,
-            fontWeight: FontWeight.bold,
-          ),
-        ),
-      ],
-    );
-  }
-
-  Widget _roomCard(
-    String title,
-    String subtitle,
-    String emoji,
-    String viewers,
-  ) {
-    return Container(
+  Widget _roomCard(LiveRoom room, {required VoidCallback onTap}) {
+    return Card(
       margin: const EdgeInsets.only(bottom: 12),
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
+      color: Colors.white,
+      elevation: 0,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      child: InkWell(
         borderRadius: BorderRadius.circular(18),
-      ),
-      child: Row(
-        children: [
-          Container(
-            height: 58,
-            width: 58,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(16),
-              gradient: const LinearGradient(
-                colors: [purple, pink],
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.all(14),
+          child: Row(
+            children: [
+              Container(
+                height: 58,
+                width: 58,
+                alignment: Alignment.center,
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(16),
+                  gradient: const LinearGradient(colors: [purple, pink]),
+                ),
+                child: const Text('🎙️', style: TextStyle(fontSize: 29)),
               ),
-            ),
-            child: Text(emoji, style: const TextStyle(fontSize: 29)),
-          ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  title,
-                  style: const TextStyle(
-                    fontWeight: FontWeight.bold,
-                    fontSize: 15,
-                  ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      room.name,
+                      style: const TextStyle(
+                        fontWeight: FontWeight.bold,
+                        fontSize: 15,
+                      ),
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      '${room.owner} • ${room.seatCount} Voice Seats',
+                      style: const TextStyle(
+                        color: Colors.black54,
+                        fontSize: 12,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 5),
-                Text(
-                  subtitle,
-                  style: const TextStyle(
-                    color: Colors.black54,
-                    fontSize: 12,
-                  ),
-                ),
-              ],
-            ),
+              ),
+              if (room.password.isNotEmpty)
+                const Icon(Icons.lock, color: purple, size: 17),
+              const SizedBox(width: 8),
+              const Icon(Icons.circle, color: Colors.red, size: 9),
+            ],
           ),
-          const Icon(Icons.people, color: purple, size: 17),
-          const SizedBox(width: 4),
-          Text(viewers, style: const TextStyle(fontSize: 12)),
-          const SizedBox(width: 8),
-          const Icon(Icons.circle, color: Colors.red, size: 9),
-        ],
+        ),
       ),
     );
   }
@@ -366,19 +504,12 @@ class _HomeScreenState extends State<HomeScreen> {
       Icons.message,
       Icons.person,
     ];
-
     final labels = ['Home', 'Game', 'Discover', 'Message', 'Profile'];
-
     return Container(
       padding: const EdgeInsets.only(top: 9, bottom: 8),
       decoration: const BoxDecoration(
         color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: Colors.black12,
-            blurRadius: 12,
-          ),
-        ],
+        boxShadow: [BoxShadow(color: Colors.black12, blurRadius: 12)],
       ),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceAround,
@@ -407,6 +538,188 @@ class _HomeScreenState extends State<HomeScreen> {
             ),
           );
         }),
+      ),
+    );
+  }
+}
+
+class RoomScreen extends StatefulWidget {
+  const RoomScreen({super.key, required this.room});
+
+  final LiveRoom room;
+
+  @override
+  State<RoomScreen> createState() => _RoomScreenState();
+}
+
+class _RoomScreenState extends State<RoomScreen> {
+  int? mySeat;
+
+  @override
+  void dispose() {
+    if (mySeat != null) widget.room.occupiedSeats.remove(mySeat);
+    super.dispose();
+  }
+
+  void _toggleSeat(int seat) {
+    setState(() {
+      if (mySeat == seat) {
+        widget.room.occupiedSeats.remove(seat);
+        mySeat = null;
+      } else if (mySeat == null && !widget.room.occupiedSeats.contains(seat)) {
+        widget.room.occupiedSeats.add(seat);
+        mySeat = seat;
+      } else if (mySeat != null &&
+          !widget.room.occupiedSeats.contains(seat)) {
+        widget.room.occupiedSeats.remove(mySeat);
+        widget.room.occupiedSeats.add(seat);
+        mySeat = seat;
+      }
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final count = widget.room.seatCount;
+    return Scaffold(
+      appBar: AppBar(
+        backgroundColor: darkPurple,
+        foregroundColor: Colors.white,
+        title: Text(widget.room.name),
+        actions: [
+          IconButton(
+            onPressed: () {},
+            icon: const Icon(Icons.more_horiz),
+          ),
+        ],
+      ),
+      body: Container(
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            colors: [darkPurple, Color(0xFF3B075C), Color(0xFF19002E)],
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+          ),
+        ),
+        child: Column(
+          children: [
+            const SizedBox(height: 16),
+            Text(
+              'HOST: ${widget.room.owner}',
+              style: const TextStyle(
+                color: gold,
+                fontWeight: FontWeight.bold,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Expanded(
+              child: GridView.builder(
+                padding: const EdgeInsets.all(16),
+                gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+                  crossAxisCount: 3,
+                  mainAxisSpacing: 18,
+                  crossAxisSpacing: 14,
+                  childAspectRatio: .88,
+                ),
+                itemCount: count,
+                itemBuilder: (context, index) {
+                  final seat = index + 1;
+                  final occupied = widget.room.occupiedSeats.contains(seat);
+                  final mine = mySeat == seat;
+                  return InkWell(
+                    onTap: () => _toggleSeat(seat),
+                    borderRadius: BorderRadius.circular(18),
+                    child: Column(
+                      children: [
+                        Container(
+                          width: 66,
+                          height: 66,
+                          decoration: BoxDecoration(
+                            shape: BoxShape.circle,
+                            color: occupied
+                                ? (mine ? pink : purple)
+                                : Colors.white.withOpacity(.12),
+                            border: Border.all(
+                              color: mine ? gold : Colors.white38,
+                              width: mine ? 3 : 1,
+                            ),
+                          ),
+                          child: Icon(
+                            occupied ? Icons.person : Icons.mic_none,
+                            color: Colors.white,
+                            size: 30,
+                          ),
+                        ),
+                        const SizedBox(height: 7),
+                        Text(
+                          occupied ? (mine ? 'You' : 'Occupied') : 'Seat $seat',
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
+            ),
+            Container(
+              padding: const EdgeInsets.fromLTRB(18, 12, 18, 24),
+              decoration: BoxDecoration(
+                color: Colors.black.withOpacity(.22),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(22),
+                ),
+              ),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.spaceAround,
+                children: [
+                  _roomAction(Icons.chat_bubble_outline, 'Chat'),
+                  _roomAction(Icons.card_giftcard, 'Gift'),
+                  _roomAction(
+                    mySeat == null ? Icons.mic_off : Icons.mic,
+                    mySeat == null ? 'Take Seat' : 'Leave Seat',
+                    onTap: () {
+                      if (mySeat == null) {
+                        final firstFree = List.generate(count, (i) => i + 1)
+                            .where((seat) =>
+                                !widget.room.occupiedSeats.contains(seat))
+                            .firstOrNull;
+                        if (firstFree != null) _toggleSeat(firstFree);
+                      } else {
+                        _toggleSeat(mySeat!);
+                      }
+                    },
+                  ),
+                  _roomAction(Icons.share, 'Share'),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _roomAction(IconData icon, String label, {VoidCallback? onTap}) {
+    return InkWell(
+      onTap: onTap,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          CircleAvatar(
+            backgroundColor: purple,
+            foregroundColor: Colors.white,
+            child: Icon(icon),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            label,
+            style: const TextStyle(color: Colors.white, fontSize: 11),
+          ),
+        ],
       ),
     );
   }
