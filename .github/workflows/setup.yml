@@ -1,0 +1,29 @@
+name: Create ADOL LIVE App
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: subosito/flutter-action@v2
+        with:
+          flutter-version: '3.29.3'
+
+      - name: Create Flutter Project
+        run: |
+          flutter create . --project-name adol_live --org com.adollive
+
+      - name: Save Project
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add .
+          git commit -m "Create ADOL LIVE Flutter project" || true
+          git push
