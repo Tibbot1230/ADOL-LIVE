@@ -13,39 +13,9 @@ Future<void> main() async {
   const supabaseAnonKey = String.fromEnvironment('SUPABASE_ANON_KEY');
 
   if (supabaseUrl.isNotEmpty && supabaseAnonKey.isNotEmpty) {
-    await Supabase.initialize(
-      url: supabaseUrl,
-      anonKey: supabaseAnonKey,
-    );
-    runApp(const AdolLiveApp());
-  } else {
-    runApp(const ConfigurationApp());
+    await Supabase.initialize(url: supabaseUrl, anonKey: supabaseAnonKey);
   }
-}
-
-class ConfigurationApp extends StatelessWidget {
-  const ConfigurationApp({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return MaterialApp(
-      debugShowCheckedModeBanner: false,
-      title: 'ADOL LIVE',
-      theme: appTheme(),
-      home: const Scaffold(
-        body: Center(
-          child: Padding(
-            padding: EdgeInsets.all(24),
-            child: Text(
-              'ADOL LIVE সেটআপ সম্পূর্ণ হয়নি। GitHub Actions-এ SUPABASE_URL এবং SUPABASE_ANON_KEY Secrets যোগ করে APK Build করুন।',
-              textAlign: TextAlign.center,
-              style: TextStyle(fontSize: 17, height: 1.5),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  runApp(const AdolLiveApp());
 }
 
 ThemeData appTheme() {
@@ -62,7 +32,6 @@ ThemeData appTheme() {
       foregroundColor: Colors.white,
       elevation: 0,
     ),
-    fontFamily: null,
   );
 }
 
@@ -75,264 +44,7 @@ class AdolLiveApp extends StatelessWidget {
       debugShowCheckedModeBanner: false,
       title: 'ADOL LIVE',
       theme: appTheme(),
-      home: const AuthGate(),
-    );
-  }
-}
-
-class AuthGate extends StatelessWidget {
-  const AuthGate({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    return StreamBuilder<AuthState>(
-      stream: Supabase.instance.client.auth.onAuthStateChange,
-      builder: (context, snapshot) {
-        final session = Supabase.instance.client.auth.currentSession;
-        if (session != null) return const HomeScreen();
-        return const LoginScreen();
-      },
-    );
-  }
-}
-
-class LoginScreen extends StatefulWidget {
-  const LoginScreen({super.key});
-
-  @override
-  State<LoginScreen> createState() => _LoginScreenState();
-}
-
-class _LoginScreenState extends State<LoginScreen> {
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
-  bool _isSignUp = false;
-  bool _loading = false;
-  bool _hidePassword = true;
-
-  @override
-  void dispose() {
-    _emailController.dispose();
-    _passwordController.dispose();
-    super.dispose();
-  }
-
-  Future<void> _submit() async {
-    final email = _emailController.text.trim();
-    final password = _passwordController.text;
-    if (email.isEmpty || password.length < 6) {
-      _message('সঠিক ইমেইল এবং কমপক্ষে ৬ অক্ষরের পাসওয়ার্ড দিন।');
-      return;
-    }
-    setState(() => _loading = true);
-    try {
-      if (_isSignUp) {
-        final result = await Supabase.instance.client.auth.signUp(
-          email: email,
-          password: password,
-        );
-        if (result.session == null) {
-          _message('রেজিস্ট্রেশন হয়েছে। ইমেইল যাচাই করে লগইন করুন।');
-        }
-      } else {
-        await Supabase.instance.client.auth.signInWithPassword(
-          email: email,
-          password: password,
-        );
-      }
-    } on AuthException catch (e) {
-      _message(e.message);
-    } catch (_) {
-      _message('কাজটি সম্পন্ন হয়নি। ইন্টারনেট সংযোগ পরীক্ষা করুন।');
-    } finally {
-      if (mounted) setState(() => _loading = false);
-    }
-  }
-
-  Future<void> _resetPassword() async {
-    final email = _emailController.text.trim();
-    if (email.isEmpty) {
-      _message('আগে আপনার ইমেইল লিখুন।');
-      return;
-    }
-    try {
-      await Supabase.instance.client.auth.resetPasswordForEmail(email);
-      _message('পাসওয়ার্ড পরিবর্তনের লিংক আপনার ইমেইলে পাঠানো হয়েছে।');
-    } on AuthException catch (e) {
-      _message(e.message);
-    } catch (_) {
-      _message('লিংক পাঠানো যায়নি। আবার চেষ্টা করুন।');
-    }
-  }
-
-  void _message(String value) {
-    if (!mounted) return;
-    ScaffoldMessenger.of(context).showSnackBar(
-      SnackBar(content: Text(value), behavior: SnackBarBehavior.floating),
-    );
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      body: Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [adolDeepPurple, adolPurple, Color(0xFF762B91)],
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: const EdgeInsets.all(24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 430),
-                child: Column(
-                  children: [
-                    Container(
-                      width: 86,
-                      height: 86,
-                      decoration: BoxDecoration(
-                        color: Colors.white.withValues(alpha: 0.13),
-                        shape: BoxShape.circle,
-                        border: Border.all(color: adolPink, width: 2),
-                      ),
-                      child: const Icon(Icons.mic_rounded,
-                          color: Colors.white, size: 45),
-                    ),
-                    const SizedBox(height: 15),
-                    const Text(
-                      'ADOL LIVE',
-                      style: TextStyle(
-                        color: Colors.white,
-                        fontSize: 31,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: 2,
-                      ),
-                    ),
-                    const SizedBox(height: 7),
-                    const Text(
-                      'Connect • Talk • Enjoy',
-                      style: TextStyle(color: Colors.white70, fontSize: 14),
-                    ),
-                    const SizedBox(height: 30),
-                    Container(
-                      padding: const EdgeInsets.all(22),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(24),
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: [
-                          Text(
-                            _isSignUp ? 'নতুন অ্যাকাউন্ট খুলুন' : 'স্বাগতম',
-                            textAlign: TextAlign.center,
-                            style: const TextStyle(
-                              color: adolPurple,
-                              fontSize: 23,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          TextField(
-                            controller: _emailController,
-                            keyboardType: TextInputType.emailAddress,
-                            decoration: _inputDecoration(
-                              'ইমেইল ঠিকানা',
-                              Icons.email_outlined,
-                            ),
-                          ),
-                          const SizedBox(height: 13),
-                          TextField(
-                            controller: _passwordController,
-                            obscureText: _hidePassword,
-                            decoration: _inputDecoration(
-                              'পাসওয়ার্ড',
-                              Icons.lock_outline,
-                            ).copyWith(
-                              suffixIcon: IconButton(
-                                onPressed: () => setState(
-                                    () => _hidePassword = !_hidePassword),
-                                icon: Icon(_hidePassword
-                                    ? Icons.visibility_outlined
-                                    : Icons.visibility_off_outlined),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 20),
-                          SizedBox(
-                            height: 50,
-                            child: FilledButton(
-                              onPressed: _loading ? null : _submit,
-                              style: FilledButton.styleFrom(
-                                backgroundColor: adolPurple,
-                                shape: RoundedRectangleBorder(
-                                  borderRadius: BorderRadius.circular(14),
-                                ),
-                              ),
-                              child: _loading
-                                  ? const SizedBox(
-                                      width: 22,
-                                      height: 22,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                        color: Colors.white,
-                                      ),
-                                    )
-                                  : Text(
-                                      _isSignUp ? 'রেজিস্ট্রেশন করুন' : 'লগইন',
-                                      style: const TextStyle(
-                                        fontSize: 16,
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                            ),
-                          ),
-                          if (!_isSignUp)
-                            TextButton(
-                              onPressed: _resetPassword,
-                              child: const Text('পাসওয়ার্ড ভুলে গেছেন?'),
-                            ),
-                          const Divider(height: 24),
-                          TextButton(
-                            onPressed: () =>
-                                setState(() => _isSignUp = !_isSignUp),
-                            child: Text(
-                              _isSignUp
-                                  ? 'আগে অ্যাকাউন্ট আছে? লগইন করুন'
-                                  : 'নতুন অ্যাকাউন্ট তৈরি করুন',
-                              style: const TextStyle(
-                                color: adolPurple,
-                                fontWeight: FontWeight.bold,
-                              ),
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  InputDecoration _inputDecoration(String hint, IconData icon) {
-    return InputDecoration(
-      hintText: hint,
-      prefixIcon: Icon(icon, color: adolPurple),
-      filled: true,
-      fillColor: const Color(0xFFF5F0FA),
-      border: OutlineInputBorder(
-        borderRadius: BorderRadius.circular(13),
-        borderSide: BorderSide.none,
-      ),
+      home: const HomeScreen(),
     );
   }
 }
@@ -375,10 +87,6 @@ class _HomeScreenState extends State<HomeScreen> {
     },
   ];
 
-  Future<void> _signOut() async {
-    await Supabase.instance.client.auth.signOut();
-  }
-
   void _createRoom() async {
     final room = await Navigator.push<Map<String, dynamic>>(
       context,
@@ -408,25 +116,11 @@ class _HomeScreenState extends State<HomeScreen> {
           ],
         ),
         actions: [
+          IconButton(onPressed: () {}, icon: const Icon(Icons.search_rounded)),
           IconButton(
-            onPressed: () {},
-            icon: const Icon(Icons.search_rounded),
-          ),
-          IconButton(
-            onPressed: () {},
-            icon: const Icon(Icons.notifications_none_rounded),
-          ),
-          PopupMenuButton<String>(
-            onSelected: (value) {
-              if (value == 'logout') _signOut();
-            },
-            itemBuilder: (_) => const [
-              PopupMenuItem(
-                value: 'logout',
-                child: Text('লগআউট'),
-              ),
-            ],
-          ),
+              onPressed: () {},
+              icon: const Icon(Icons.notifications_none_rounded)),
+          const SizedBox(width: 8),
         ],
       ),
       body: pages[_tab],
@@ -513,8 +207,8 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
         const SizedBox(height: 17),
-        Row(
-          children: const [
+        const Row(
+          children: [
             _Shortcut(icon: Icons.card_giftcard, label: 'Rewards'),
             _Shortcut(icon: Icons.favorite, label: 'CP Center'),
             _Shortcut(icon: Icons.emoji_events, label: 'Family Rank'),
@@ -538,9 +232,7 @@ class _HomeScreenState extends State<HomeScreen> {
               room: room,
               onTap: () => Navigator.push(
                 context,
-                MaterialPageRoute(
-                  builder: (_) => RoomScreen(room: room),
-                ),
+                MaterialPageRoute(builder: (_) => RoomScreen(room: room)),
               ),
             )),
       ],
@@ -603,8 +295,7 @@ class _RoomCard extends StatelessWidget {
                 width: 55,
                 height: 55,
                 decoration: BoxDecoration(
-                  gradient: const LinearGradient(
-                      colors: [adolPurple, adolPink]),
+                  gradient: const LinearGradient(colors: [adolPurple, adolPink]),
                   borderRadius: BorderRadius.circular(15),
                 ),
                 child: const Icon(Icons.mic, color: Colors.white, size: 28),
@@ -672,7 +363,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
     }
     Navigator.pop(context, {
       'name': _name.text.trim(),
-      'host': Supabase.instance.client.auth.currentUser?.email ?? 'Host',
+      'host': 'Demo Host',
       'category': _category,
       'seats': _seats,
       'online': 1,
@@ -690,9 +381,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
           TextField(
             controller: _name,
             decoration: const InputDecoration(
-              labelText: 'Room name',
-              border: OutlineInputBorder(),
-            ),
+                labelText: 'Room name', border: OutlineInputBorder()),
           ),
           const SizedBox(height: 17),
           DropdownButtonFormField<String>(
@@ -728,9 +417,7 @@ class _CreateRoomScreenState extends State<CreateRoomScreen> {
             TextField(
               controller: _password,
               decoration: const InputDecoration(
-                labelText: 'Room password',
-                border: OutlineInputBorder(),
-              ),
+                  labelText: 'Room password', border: OutlineInputBorder()),
             ),
           const SizedBox(height: 24),
           SizedBox(
@@ -831,9 +518,7 @@ class _RoomScreenState extends State<RoomScreen> {
                               ? adolPink.withValues(alpha: 0.25)
                               : Colors.white.withValues(alpha: 0.10),
                           border: Border.all(
-                            color: _mySeat == seat
-                                ? adolPink
-                                : Colors.white38,
+                            color: _mySeat == seat ? adolPink : Colors.white38,
                             width: _mySeat == seat ? 2.5 : 1,
                           ),
                         ),
@@ -845,7 +530,9 @@ class _RoomScreenState extends State<RoomScreen> {
                       ),
                       const SizedBox(height: 5),
                       Text(
-                        occupied ? (seat == _mySeat ? 'You' : 'User') : 'Seat $seat',
+                        occupied
+                            ? (seat == _mySeat ? 'You' : 'User')
+                            : 'Seat $seat',
                         style: const TextStyle(
                             color: Colors.white70, fontSize: 10),
                         overflow: TextOverflow.ellipsis,
@@ -904,7 +591,6 @@ class ProfilePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final user = Supabase.instance.client.auth.currentUser;
     return ListView(
       padding: const EdgeInsets.all(20),
       children: [
@@ -915,10 +601,10 @@ class ProfilePage extends StatelessWidget {
           child: Icon(Icons.person, color: Colors.white, size: 45),
         ),
         const SizedBox(height: 12),
-        Text(
-          user?.email ?? 'ADOL LIVE User',
+        const Text(
+          'ADOL LIVE Demo User',
           textAlign: TextAlign.center,
-          style: const TextStyle(
+          style: TextStyle(
               color: adolPurple, fontSize: 17, fontWeight: FontWeight.bold),
         ),
         const SizedBox(height: 20),
@@ -927,13 +613,6 @@ class ProfilePage extends StatelessWidget {
         _profileTile(Icons.workspace_premium_outlined, 'VIP Center'),
         _profileTile(Icons.people_outline, 'Friends'),
         _profileTile(Icons.settings_outlined, 'Settings'),
-        const SizedBox(height: 15),
-        FilledButton.icon(
-          onPressed: () => Supabase.instance.client.auth.signOut(),
-          icon: const Icon(Icons.logout),
-          label: const Text('Logout'),
-          style: FilledButton.styleFrom(backgroundColor: adolPurple),
-        ),
       ],
     );
   }
